@@ -3,15 +3,16 @@ package progencel.save.ui;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.assets.AssetManager;
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
-import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.*;
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.utils.Align;
+import com.badlogic.gdx.utils.Json;
+import com.badlogic.gdx.utils.JsonWriter;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
-import com.badlogic.gdx.utils.viewport.FitViewport;
-import com.badlogic.gdx.utils.viewport.ScreenViewport;
+import progencel.save.SavedDatas;
 
 public class UIPanel {
 
@@ -20,13 +21,12 @@ public class UIPanel {
     private final Button button;
     private final Table mainTable;
     private final TextArea textArea;
-    private Preferences prefs;
     private final Table inputTable;
 
     private String[] stringArr = new String[99];
+    private SavedDatas savedDatas = new SavedDatas();
 
     public UIPanel(AssetManager assetManager) {
-        prefs = Gdx.app.getPreferences("labels");
 
         this.skin = assetManager.get("ui/quantum-horizon-ui.json");
         stage = new Stage(new ExtendViewport(800,400));
@@ -47,17 +47,20 @@ public class UIPanel {
         //stage.setDebugAll(true);
     }
 
+    private StringBuilder stringBuilder = new StringBuilder(load().string);
+
     private void setThings()
     {
         button.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
-                prefs.putString("label", prefs.getString("label") + textArea.getText() + "???");
-                prefs.flush();
+                stringBuilder.append(textArea.getText()).append("???");
+                savedDatas.string = stringBuilder.toString();
+                save(savedDatas);
             }
         });
 
-        stringArr = prefs.getString("label").split("\\?\\?\\?");
+        stringArr = load().string.split("\\?\\?\\?");
 
         for (String s : stringArr)
         {
@@ -65,6 +68,28 @@ public class UIPanel {
             inputTable.add(label);
         }
 
+    }
+
+    public void save(SavedDatas savedDatas)
+    {
+        Json json = new Json();
+        json.setOutputType(JsonWriter.OutputType.json);
+        String jsonText = json.prettyPrint(savedDatas);
+
+        FileHandle file = Gdx.files.local("save.json");
+        file.writeString(jsonText,false);
+    }
+
+    public SavedDatas load()
+    {
+        FileHandle file = Gdx.files.local("save.json");
+        if(!file.exists())
+        {
+            return new SavedDatas();
+        }
+
+        Json json = new Json();
+        return json.fromJson(SavedDatas.class, file);
     }
 
     public void render()
