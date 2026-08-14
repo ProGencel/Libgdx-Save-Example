@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
 import progencel.save.EncryptHelper;
+import progencel.save.HmacHelper;
 import progencel.save.SavedDatas;
 
 public class UIPanel {
@@ -82,8 +83,11 @@ public class UIPanel {
 
         try {
             String encryptText = EncryptHelper.encrypt(jsonText);
+            String hmac = HmacHelper.calculate(encryptText);
+            String fileContent = encryptText + "::" + hmac;
+
             FileHandle file = Gdx.files.local("save.json");
-            file.writeString(encryptText, false);
+            file.writeString(fileContent, false);
         } catch (Exception e) {
             e.printStackTrace();
         }
@@ -98,15 +102,29 @@ public class UIPanel {
         }
 
         try {
-            String encryptText = file.readString();
-            String jsonText = EncryptHelper.deEncrypt(encryptText);
-            if(encryptText.isEmpty())
+            String fileContent = file.readString();
+            String[] parts = fileContent.split("::");
+
+            if(parts.length != 2)
             {
+                Gdx.app.log("SAVE CLASS","Save file looking broken.");
                 return new SavedDatas();
             }
+
+            String encryptText = parts[0];
+            String savedHmac = parts[1];
+
+            if(!HmacHelper.verify(encryptText, savedHmac))
+            {
+                Gdx.app.log("SAVE CLASS","Save file was changed, rejected.");
+                return new SavedDatas();
+            }
+
+            String jsonText = EncryptHelper.deEncrypt(encryptText);
             Json json = new Json();
             return json.fromJson(SavedDatas.class, jsonText);
-        }catch (Exception e)
+
+        } catch (Exception e)
         {
             e.printStackTrace();
             return new SavedDatas();
