@@ -12,6 +12,7 @@ import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Json;
 import com.badlogic.gdx.utils.JsonWriter;
 import com.badlogic.gdx.utils.viewport.ExtendViewport;
+import progencel.save.EncryptHelper;
 import progencel.save.SavedDatas;
 
 public class UIPanel {
@@ -47,10 +48,14 @@ public class UIPanel {
         //stage.setDebugAll(true);
     }
 
-    private StringBuilder stringBuilder = new StringBuilder(load().string);
+    private StringBuilder stringBuilder = new StringBuilder();
 
     private void setThings()
     {
+        if(load().string != null)
+        {
+            stringBuilder.append(load().string);
+        }
         button.addListener(new ClickListener() {
             @Override
             public void clicked(InputEvent event, float x, float y) {
@@ -73,11 +78,15 @@ public class UIPanel {
     public void save(SavedDatas savedDatas)
     {
         Json json = new Json();
-        json.setOutputType(JsonWriter.OutputType.json);
-        String jsonText = json.prettyPrint(savedDatas);
+        String jsonText = json.toJson(savedDatas);
 
-        FileHandle file = Gdx.files.local("save.json");
-        file.writeString(jsonText,false);
+        try {
+            String encryptText = EncryptHelper.encrypt(jsonText);
+            FileHandle file = Gdx.files.local("save.json");
+            file.writeString(encryptText, false);
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
     }
 
     public SavedDatas load()
@@ -88,8 +97,20 @@ public class UIPanel {
             return new SavedDatas();
         }
 
-        Json json = new Json();
-        return json.fromJson(SavedDatas.class, file);
+        try {
+            String encryptText = file.readString();
+            String jsonText = EncryptHelper.deEncrypt(encryptText);
+            if(encryptText.isEmpty())
+            {
+                return new SavedDatas();
+            }
+            Json json = new Json();
+            return json.fromJson(SavedDatas.class, jsonText);
+        }catch (Exception e)
+        {
+            e.printStackTrace();
+            return new SavedDatas();
+        }
     }
 
     public void render()
